@@ -1,0 +1,34 @@
+name: Publish site
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Prepare files (the newest of the zip and index.html wins)
+        run: |
+          mkdir -p tmp site
+          unzip -o irrigation-world-site.zip -d tmp
+          cp tmp/index.html tmp/manifest.webmanifest tmp/sw.js tmp/icon-192.png tmp/icon-512.png site/
+          if [ -f index.html ] && [ "$(git log -1 --format=%ct -- index.html)" -ge "$(git log -1 --format=%ct -- irrigation-world-site.zip)" ]; then cp index.html site/; fi
+          grep -q '<script id="d" type="application/json">' site/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: d
+        uses: actions/deploy-pages@v5
